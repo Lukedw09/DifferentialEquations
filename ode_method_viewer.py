@@ -1,6 +1,14 @@
 """Shared Tkinter viewer for first-order IVP step methods.
 
-Used by ImprovedEulerMethod.py and FourthOrderFourStageRungeKutta.py.
+Used by ImprovedEulerMethod.py, FourthOrderFourStageRungeKutta.py,
+FourthOrderAdamsBashforthMethod.py, FourthOrderAdamsMultonMethod.py,
+and FourthOrderBackwardsDifferentationMethod.py.
+
+One-step methods pass ``step_fn(f, t, y, h) -> y_next``. Multi-step
+methods pass ``multistep_fn(f, t_hist, y_hist, h) -> y_next`` together
+with ``history_needed`` (the number of known points the formula uses).
+The first ``history_needed - 1`` steps are taken with the same
+fourth-order four-stage Runge–Kutta method as FourthOrderFourStageRungeKutta.py.
 """
 
 from __future__ import annotations
@@ -8,7 +16,7 @@ from __future__ import annotations
 import re
 import tkinter as tk
 from tkinter import ttk
-from typing import Callable
+from typing import Callable, Sequence
 
 try:
     import matplotlib
@@ -24,7 +32,48 @@ except ImportError:
         "Install them with:  pip install numpy matplotlib sympy"
     )
 
-StepFn = Callable[[Callable[[float, float], float], float, float, float], float]
+ScalarF = Callable[[float, float], float]
+StepFn = Callable[[ScalarF, float, float, float], float]
+MultiStepFn = Callable[[ScalarF, Sequence[float], Sequence[float], float], float]
+
+
+def rk4_step(f: ScalarF, t: float, y: float, h: float) -> float:
+    k1 = f(t, y)
+    k2 = f(t + h / 2.0, y + (h / 2.0) * k1)
+    k3 = f(t + h / 2.0, y + (h / 2.0) * k2)
+    k4 = f(t + h, y + h * k3)
+    return y + (h / 6.0) * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+
+
+def newton_scalar(
+    g: Callable[[float], float],
+    y0: float,
+    *,
+    tol: float = 1e-12,
+    maxiter: int = 50,
+) -> float:
+    """Newton solve g(y) = 0 with a finite-difference derivative."""
+    y = float(y0)
+    for _ in range(maxiter):
+        gy = g(y)
+        if not np.isfinite(gy):
+            return float("nan")
+        if abs(gy) < tol:
+            return y
+        eps = 1e-8 * (1.0 + abs(y))
+        gyp = g(y + eps)
+        if not np.isfinite(gyp):
+            return float("nan")
+        deriv = (gyp - gy) / eps
+        if abs(deriv) < 1e-16:
+            return float("nan")
+        y_new = y - gy / deriv
+        if not np.isfinite(y_new):
+            return float("nan")
+        if abs(y_new - y) <= tol * (1.0 + abs(y_new)):
+            return y_new
+        y = y_new
+    return y
 
 # Fast first-order hints, preferred first. Avoid lie_group / power series:
 # those can hang indefinitely when sympy tries to invert an implicit solution.
@@ -62,11 +111,20 @@ class ODEMethodApp:
         *,
         title: str,
         method_name: str,
-        step_fn: StepFn,
+        step_fn: StepFn | None = None,
+        multistep_fn: MultiStepFn | None = None,
+        history_needed: int = 1,
     ) -> None:
+        if (step_fn is None) == (multistep_fn is None):
+            raise ValueError("Provide exactly one of step_fn or multistep_fn.")
+        if multistep_fn is not None and history_needed < 2:
+            raise ValueError("Multi-step methods need history_needed >= 2.")
+
         self.root = root
         self.method_name = method_name
         self.step_fn = step_fn
+        self.multistep_fn = multistep_fn
+        self.history_needed = history_needed
         self.root.title(title)
         self.root.minsize(980, 740)
 
@@ -388,10 +446,20 @@ class ODEMethodApp:
             self.solution_label.config(
                 text="No closed-form solution found; the graph shows the numerical approximation only."
             )
+        startup_note = ""
+        if self.multistep_fn is not None:
+            n_start = min(self.history_needed - 1, self.n)
+            if n_start:
+                startup_note = (
+                    f" The first {n_start} step"
+                    f"{'s' if n_start != 1 else ''} "
+                    "use the fourth-order four-stage Runge–Kutta method "
+                    "to estimate the extra starting values."
+                )
         self.status_label.config(
             text=(
                 f"{self.method_name}: {self.n} steps of size h = {self.h:g} "
-                f"from (t0, y0) = ({self.t0:g}, {self.y0:g}).  "
+                f"from (t0, y0) = ({self.t0:g}, {self.y0:g}).{startup_note}  "
                 "Enter t values and press Evaluate, or click the plot."
             )
         )
@@ -405,22 +473,61 @@ class ODEMethodApp:
         self.evaluate_query(silent=True)
 
     def _run_mesh(self) -> tuple[np.ndarray, np.ndarray]:
+        ts, ys = self._run_n_steps(self.n, self.h)
+        return np.asarray(ts, dtype=float), np.asarray(ys, dtype=float)
+
+    def _run_n_steps(self, n: int, h: float) -> tuple[list[float], list[float]]:
         ts = [self.t0]
         ys = [self.y0]
         t, y = self.t0, self.y0
-        for i in range(1, self.n + 1):
-            y = self._safe_step(t, y, self.h)
-            t = self.t0 + i * self.h
+        if n < 1:
+            return ts, ys
+
+        n_start = 0 if self.multistep_fn is None else min(self.history_needed - 1, n)
+        for i in range(1, n_start + 1):
+            y = self._safe_rk4(t, y, h)
+            t = self.t0 + i * h
+            ts.append(t)
+            ys.append(y)
+            if not np.isfinite(y):
+                return ts, ys
+
+        for i in range(n_start + 1, n + 1):
+            if self.multistep_fn is None:
+                y = self._safe_step(t, y, h)
+            else:
+                y = self._safe_multistep(
+                    ts[-self.history_needed :], ys[-self.history_needed :], h
+                )
+            t = self.t0 + i * h
             ts.append(t)
             ys.append(y)
             if not np.isfinite(y):
                 break
-        return np.asarray(ts, dtype=float), np.asarray(ys, dtype=float)
+        return ts, ys
+
+    def _as_finite_float(self, nxt) -> float:
+        try:
+            val = float(nxt)
+        except (TypeError, ValueError):
+            return float("nan")
+        return val if np.isfinite(val) else float("nan")
+
+    def _safe_rk4(self, t: float, y: float, h: float) -> float:
+        try:
+            return self._as_finite_float(rk4_step(self._f_scalar, t, y, h))
+        except Exception:
+            return float("nan")
 
     def _safe_step(self, t: float, y: float, h: float) -> float:
         try:
-            nxt = self.step_fn(self._f_scalar, t, y, h)
-            return float(nxt) if np.isfinite(nxt) else float("nan")
+            return self._as_finite_float(self.step_fn(self._f_scalar, t, y, h))
+        except Exception:
+            return float("nan")
+
+    def _safe_multistep(self, t_hist: Sequence[float], y_hist: Sequence[float], h: float) -> float:
+        try:
+            return self._as_finite_float(self.multistep_fn(self._f_scalar, t_hist, y_hist, h))
         except Exception:
             return float("nan")
 
@@ -482,15 +589,24 @@ class ODEMethodApp:
         if abs(t_target - t) < 1e-14:
             return t, y
         h_use = abs(self.h) if t_target >= t else -abs(self.h)
-        for _ in range(_QUERY_MAX_STEPS):
-            remaining = t_target - t
-            if abs(remaining) < 1e-14:
-                return t_target, y
-            step = remaining if abs(remaining) <= abs(h_use) + 1e-14 else h_use
-            y = self._safe_step(t, y, step)
-            t = t + step
-            if not np.isfinite(y):
-                return t, y
+        remaining = t_target - t
+        n_full = int(np.floor(abs(remaining) / abs(h_use) + 1e-14))
+        n_full = min(n_full, _QUERY_MAX_STEPS)
+        ts, ys = self._run_n_steps(n_full, h_use)
+        t, y = ts[-1], ys[-1]
+        if not np.isfinite(y):
+            return t, y
+        rem = t_target - t
+        if abs(rem) > 1e-14 and n_full < _QUERY_MAX_STEPS:
+            # Multi-step coefficients assume a constant h, so a leftover
+            # interval is taken with RK4 (one-step methods use RK4 too
+            # only when this remainder would otherwise need a different h;
+            # one-step methods still apply their own formula below).
+            if self.multistep_fn is None:
+                y = self._safe_step(t, y, rem)
+            else:
+                y = self._safe_rk4(t, y, rem)
+            t = t + rem
         return t, y
 
     def _fill_step_table(self) -> None:
@@ -748,7 +864,14 @@ class ODEMethodApp:
         self.root.destroy()
 
 
-def run_app(*, title: str, method_name: str, step_fn: StepFn) -> None:
+def run_app(
+    *,
+    title: str,
+    method_name: str,
+    step_fn: StepFn | None = None,
+    multistep_fn: MultiStepFn | None = None,
+    history_needed: int = 1,
+) -> None:
     try:
         from ctypes import windll
 
@@ -757,5 +880,12 @@ def run_app(*, title: str, method_name: str, step_fn: StepFn) -> None:
         pass
 
     root = tk.Tk()
-    ODEMethodApp(root, title=title, method_name=method_name, step_fn=step_fn)
+    ODEMethodApp(
+        root,
+        title=title,
+        method_name=method_name,
+        step_fn=step_fn,
+        multistep_fn=multistep_fn,
+        history_needed=history_needed,
+    )
     root.mainloop()

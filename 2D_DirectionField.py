@@ -20,6 +20,8 @@ except ImportError:
         "Install them with:  pip install numpy matplotlib sympy"
     )
 
+import dark_theme
+
 
 # Fast first-order hints, preferred first. Avoid lie_group / power series:
 # those can hang indefinitely when sympy tries to invert an implicit solution.
@@ -53,6 +55,7 @@ class DirectionFieldApp:
         self.root = root
         self.root.title("2D Direction Field")
         self.root.minsize(920, 680)
+        dark_theme.apply(self.root)
 
         self.t_sym = sp.symbols("t")
         self.y_sym = sp.symbols("y")
@@ -128,6 +131,7 @@ class DirectionFieldApp:
         self.canvas = FigureCanvasTkAgg(self.fig, master=plot_frame)
         self.toolbar = NavigationToolbar2Tk(self.canvas, plot_frame)
         self.toolbar.update()
+        dark_theme.style_plot(self.fig, self.canvas, self.toolbar)
         self.canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         self.canvas.mpl_connect("scroll_event", self._on_scroll)
@@ -155,11 +159,11 @@ class DirectionFieldApp:
             s=90,
             marker="o",
             facecolors="none",
-            edgecolors="#111111",
+            edgecolors=dark_theme.QUERY_EDGE,
             linewidths=1.8,
             zorder=6,
         )
-        (self.point_arrow,) = self.ax.plot([], [], color="#111111", lw=2.4, zorder=6)
+        (self.point_arrow,) = self.ax.plot([], [], color=dark_theme.QUERY_EDGE, lw=2.4, zorder=6)
         self.ic_marker = self.ax.scatter(
             [], [], s=70, c="#2ca02c", marker="s", zorder=6, label="Initial condition"
         )
@@ -168,6 +172,7 @@ class DirectionFieldApp:
         self.ax.grid(True, alpha=0.28)
         self.ax.set_autoscale_on(False)
         self.legend = self.ax.legend(loc="upper right", framealpha=0.92)
+        dark_theme.style_legend(self.legend)
 
         self.anim = self.fig.canvas.new_timer(interval=self.ANIM_MS)
         self.anim.add_callback(self._tick)
@@ -376,7 +381,7 @@ class DirectionFieldApp:
             Y,
             U_disp,
             V_disp,
-            color="#3d5a80",
+            color=dark_theme.QUIVER,
             angles="xy",
             scale_units="xy",
             scale=1,
@@ -448,7 +453,8 @@ class DirectionFieldApp:
                 continue
             keep.append((h, lab))
         if keep:
-            self.ax.legend(*zip(*keep), loc="upper right", framealpha=0.92)
+            self.legend = self.ax.legend(*zip(*keep), loc="upper right", framealpha=0.92)
+            dark_theme.style_legend(self.legend)
 
     def _spawn_particles(self) -> None:
         xmin, xmax, ymin, ymax = self._view()

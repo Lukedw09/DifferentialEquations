@@ -32,6 +32,8 @@ except ImportError:
         "Install them with:  pip install numpy matplotlib sympy"
     )
 
+import dark_theme
+
 ScalarF = Callable[[float, float], float]
 StepFn = Callable[[ScalarF, float, float, float], float]
 MultiStepFn = Callable[[ScalarF, Sequence[float], Sequence[float], float], float]
@@ -127,6 +129,7 @@ class ODEMethodApp:
         self.history_needed = history_needed
         self.root.title(title)
         self.root.minsize(980, 740)
+        dark_theme.apply(self.root)
 
         self.t_sym = sp.symbols("t")
         self.y_sym = sp.symbols("y")
@@ -260,6 +263,7 @@ class ODEMethodApp:
         self.canvas = FigureCanvasTkAgg(self.fig, master=plot_frame)
         self.toolbar = NavigationToolbar2Tk(self.canvas, plot_frame)
         self.toolbar.update()
+        dark_theme.style_plot(self.fig, self.canvas, self.toolbar)
         self.canvas.get_tk_widget().pack(side=tk.TOP, fill=tk.BOTH, expand=True)
 
         self.canvas.mpl_connect("scroll_event", self._on_scroll)
@@ -292,7 +296,7 @@ class ODEMethodApp:
             s=90,
             marker="o",
             facecolors="none",
-            edgecolors="#111111",
+            edgecolors=dark_theme.QUERY_EDGE,
             linewidths=1.8,
             zorder=7,
             label="Queried point(s)",
@@ -301,7 +305,8 @@ class ODEMethodApp:
         self.ax.set_ylabel("y")
         self.ax.grid(True, alpha=0.28)
         self.ax.set_autoscale_on(False)
-        self.ax.legend(loc="upper left", framealpha=0.92)
+        legend = self.ax.legend(loc="upper left", framealpha=0.92)
+        dark_theme.style_legend(legend)
 
     def _allowed_names(self) -> dict:
         return {
@@ -668,7 +673,8 @@ class ODEMethodApp:
                 continue
             keep.append((handle, label))
         if keep:
-            self.ax.legend(*zip(*keep), loc="upper left", framealpha=0.92)
+            legend = self.ax.legend(*zip(*keep), loc="upper left", framealpha=0.92)
+            dark_theme.style_legend(legend)
 
     def _data_limits(self) -> tuple[float, float, float, float]:
         t = self.t_values[np.isfinite(self.t_values)]

@@ -2,8 +2,6 @@
 
 Programs I built while studying ordinary differential equations: interactive viewers for direction fields, phase planes, and several numerical step methods, plus a combined approximator for scalar IVPs and first-order systems.
 
-Each script opens a Tkinter window. Enter an ODE (or system), initial conditions, and step parameters; the app plots the numerical solution and, when SymPy can find one, the exact solution as well.
-
 ## Requirements
 
 Python 3 with:

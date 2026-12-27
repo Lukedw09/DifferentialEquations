@@ -42,6 +42,18 @@ Multi-step methods start with RK4 to fill the missing history values, then switc
 | [`FourthOrderAdamsMultonMethod.py`](FourthOrderAdamsMultonMethod.py) | Implicit Adams–Moulton 4 (three-step); each step is solved by Newton iteration. |
 | [`FourthOrderBackwardsDifferentationMethod.py`](FourthOrderBackwardsDifferentationMethod.py) | Implicit BDF4 (four-step); each step is solved by Newton iteration. |
 
+## Web app
+
+A static browser version of the three interactive viewers lives in [`web/`](web/). It needs no Python runtime: install Node, then from `web/`:
+
+```
+npm install
+npm test
+npm run build
+```
+
+The production files are written to `web/dist/` and can be hosted as a static site (for example Cloudflare Pages). Open `web/dist/index.html` through a local static server, or run `npm run preview` after a build.
+
 ## Shared code
 
 | File | What it does |

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Differential Equations</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="top">
+        <div class="brand">
+          <span class="mark" aria-hidden="true">∂</span>
+          <div>
+            <h1>Differential Equations</h1>
+            <p>Direction fields, phase planes, and step methods</p>
+          </div>
+        </div>
+        <nav class="tabs" role="tablist" aria-label="Viewers">
+          <button class="tab active" role="tab" data-tab="direction" aria-selected="true">Direction Field</button>
+          <button class="tab" role="tab" data-tab="phase" aria-selected="false">Phase Plane</button>
+          <button class="tab" role="tab" data-tab="methods" aria-selected="false">ODE Step Methods</button>
+        </nav>
+      </header>
+
+      <section class="panel active" id="panel-direction" data-panel="direction">
+        <div class="controls">
+          <label>Preset
+            <select id="df-preset"></select>
+          </label>
+          <label class="grow">y' = f(t, y)
+            <input id="df-f" value="t + y" spellcheck="false" />
+          </label>
+          <label>y(0) =
+            <input id="df-a" value="1" />
+          </label>
+          <label>Grid
+            <input id="df-density" type="range" min="8" max="36" value="20" />
+            <span id="df-density-val">20</span>
+          </label>
+          <label>t min <input id="df-tmin" value="-1.5" /></label>
+          <label>t max <input id="df-tmax" value="6" /></label>
+          <label>y min <input id="df-ymin" value="-3" /></label>
+          <label>y max <input id="df-ymax" value="5" /></label>
+          <label class="check"><input id="df-particles" type="checkbox" checked /> Particles</label>
+          <button id="df-clear" type="button">Clear curves</button>
+          <button id="df-reset" type="button">Reset view</button>
+        </div>
+        <div class="meta">
+          <div id="df-status" class="status"></div>
+          <div id="df-hover" class="hover"></div>
+        </div>
+        <div class="stage">
+          <div class="plot-wrap"><canvas id="df-canvas"></canvas></div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-phase" data-panel="phase">
+        <div class="controls">
+          <label>Preset
+            <select id="pp-preset"></select>
+          </label>
+          <label class="grow">x₁' =
+            <input id="pp-f" value="x2" spellcheck="false" />
+          </label>
+          <label class="grow">x₂' =
+            <input id="pp-g" value="-x1" spellcheck="false" />
+          </label>
+          <label>x₁(0) <input id="pp-x1" value="1" /></label>
+          <label>x₂(0) <input id="pp-x2" value="0" /></label>
+          <label>t max <input id="pp-tmax" value="20" /></label>
+          <label>Random ICs <input id="pp-nrand" value="12" /></label>
+          <label>x₁ min <input id="pp-xmin" value="-3" /></label>
+          <label>x₁ max <input id="pp-xmax" value="3" /></label>
+          <label>x₂ min <input id="pp-ymin" value="-3" /></label>
+          <label>x₂ max <input id="pp-ymax" value="3" /></label>
+          <label class="check"><input id="pp-field" type="checkbox" checked /> Vector field</label>
+          <label class="check"><input id="pp-null" type="checkbox" checked /> Nullclines</label>
+          <label class="check"><input id="pp-time" type="checkbox" /> x₁, x₂ vs t</label>
+          <button id="pp-clear" type="button">Clear extras</button>
+          <button id="pp-reset" type="button">Reset view</button>
+        </div>
+        <div class="meta">
+          <div id="pp-status" class="status"></div>
+          <div id="pp-hover" class="hover"></div>
+        </div>
+        <div class="stage split">
+          <div class="plot-wrap"><canvas id="pp-canvas"></canvas></div>
+          <div class="time-wrap hidden">
+            <canvas id="pp-time-canvas"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="panel-methods" data-panel="methods">
+        <div class="controls">
+          <label>Preset
+            <select id="sm-preset"></select>
+          </label>
+          <label class="grow">y' = f(t, y)
+            <input id="sm-f" value="t + y" spellcheck="false" />
+          </label>
+          <label>t₀ <input id="sm-t0" value="0" /></label>
+          <label>y₀ <input id="sm-y0" value="1" /></label>
+          <label>t end <input id="sm-tend" value="1" /></label>
+          <label class="slider">h
+            <input id="sm-h" type="range" min="0.01" max="0.5" step="0.005" value="0.1" />
+            <span id="sm-h-val">0.100</span>
+          </label>
+          <label>Query t
+            <input id="sm-query" value="0.5, 1" />
+          </label>
+          <label class="check"><input id="sm-ref" type="checkbox" checked /> Reference curve</label>
+          <button id="sm-reset" type="button">Reset view</button>
+        </div>
+        <div class="method-row" id="sm-methods"></div>
+        <div class="meta">
+          <div id="sm-status" class="status"></div>
+          <div id="sm-hover" class="hover"></div>
+        </div>
+        <div class="stage with-side">
+          <div class="plot-wrap"><canvas id="sm-canvas"></canvas></div>
+          <aside id="sm-summary" class="summary"></aside>
+        </div>
+      </section>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
